@@ -5,6 +5,7 @@ import { useProgress } from "../lib/store";
 import { go } from "../lib/router";
 import { Chem } from "../lib/format";
 import { ChevronLeft } from "../components/ui";
+import ChemKeyboard, { useCoarsePointer } from "../components/ChemKeyboard";
 
 type Mode = "due" | "wrong" | "new" | "all" | "smart";
 
@@ -174,6 +175,8 @@ function Session({ params }: { params: URLSearchParams }) {
   const [requeued, setRequeued] = useState<Set<string>>(new Set());
   const inputRef = useRef<HTMLInputElement>(null);
   const gradeRef = useRef<HTMLElement>(null);
+  const touch = useCoarsePointer();
+  const [typing, setTyping] = useState(false);
 
   const done = index >= queue.length;
   const item = queue[index];
@@ -223,10 +226,10 @@ function Session({ params }: { params: URLSearchParams }) {
     if (revealed) gradeRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [revealed]);
 
-  // Focus the attempt box for each new card.
+  // Focus the attempt box for each new card (not on phones, where that would pop the keyboard up).
   useEffect(() => {
-    if (!done && !revealed) inputRef.current?.focus();
-  }, [index, done, revealed]);
+    if (!touch && !done && !revealed) inputRef.current?.focus();
+  }, [index, done, revealed, touch]);
 
   if (queue.length === 0) {
     return (
@@ -302,23 +305,29 @@ function Session({ params }: { params: URLSearchParams }) {
               value={attempt}
               onChange={(e) => setAttempt(e.target.value)}
               placeholder="e.g. Mg + 2HCl -> MgCl2 + H2"
+              onFocus={() => setTyping(true)}
+              onBlur={() => setTyping(false)}
+              enterKeyHint="go"
               autoComplete="off"
               autoCapitalize="off"
               spellCheck={false}
             />
           </label>
-          {attempt.trim() && (
+          {attempt.trim() && !(touch && typing) && (
             <div className="attempt-preview" aria-label="Your attempt, formatted">
               <Chem text={attempt} />
             </div>
           )}
           <div className="small muted hint">
-            Type numbers normally (H2O shows as H₂O). Use -&gt; for →, &lt;=&gt; for ⇌ and ^ for charges (Fe^3+).
+            {touch
+              ? "Type numbers normally (H2O shows as H₂O). Arrows, charges and state symbols are on the bar above your keyboard."
+              : "Type numbers normally (H2O shows as H₂O). Use -> for →, <=> for ⇌ and ^ for charges (Fe^3+)."}
           </div>
+          {touch && <ChemKeyboard inputRef={inputRef} value={attempt} onChange={setAttempt} open={typing && !revealed} />}
 
           {!revealed ? (
             <button className="btn btn-primary btn-lg" onClick={reveal}>
-              Reveal answer <kbd>Enter</kbd>
+              Reveal answer {!touch && <kbd>Enter</kbd>}
             </button>
           ) : (
             <div className="answer">
